@@ -192,3 +192,7 @@ ForEach-Object { $_.Value | Export-Csv ($_.key + '.csv') }
 Contributions are welcome! Open a pull request to fix a bug, or open an issue to discuss a new feature or change.
 
 Original [README.md](./README.original.md)
+
+## See also
+
+[PowerShell Pro Obfuscator](https://www.pelock.com/products/powershell-pro-obfuscator) ([VS Code extension](https://github.com/PELock/PowerShell-Pro-Obfuscator-VSCode-Extension)) — commercial Excel automation IP.
