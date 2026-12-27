@@ -34,7 +34,7 @@
         else { $pkgobj = New-Object -TypeName OfficeOpenXml.ExcelPackage -ArgumentList $Path }
         if ($pkgobj) {
             foreach ($w in $pkgobj.Workbook.Worksheets) {
-                $sb = [scriptblock]::Create(('$this.workbook.Worksheets["{0}"]' -f $w.name))
+                $sb = [scriptblock]::Create(('$this.workbook.Worksheets[''{0}'']' -f $w.Name.Replace("'", "''")))
                 try { 
                     Add-Member -InputObject $pkgobj -MemberType ScriptProperty -Name $w.name -Value $sb -ErrorAction Stop
                 }

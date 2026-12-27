@@ -80,6 +80,7 @@ Check out the How To Videos https://www.youtube.com/watch?v=U3Ne_yX4tYo&list=PL5
         'New-PivotTableDefinition',
         'New-Plot',
         'New-PSItem',
+        'New-Workbook',
         'Open-ExcelPackage',
         'PieChart',
         'Pivot',

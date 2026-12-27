@@ -43,6 +43,63 @@ Install-Module -Name ImportExcel
 ```
 
 ## Create a spreadsheet
+
+### Create a workbook from a definition
+
+Describe sheets, tables, number formats, and charts in a hashtable, then pipe
+it to `New-Workbook`.
+
+```powershell
+$data = @(
+    [pscustomobject]@{
+        State = 'CA'
+        Units = 12
+        Price = 19.5
+    }
+    [pscustomobject]@{
+        State = 'NY'
+        Units = 7
+        Price = 25
+    }
+)
+
+$book = @{
+    Sheets = @(
+        @{
+            Name    = 'Sales'
+            Data    = $data
+            Table   = 'SalesTable'
+            Formats = @{
+                Price = 'Currency'
+            }
+            Charts = @(
+                @{
+                    Type = 'Column'
+                    X    = 'State'
+                    Y    = 'Units'
+                }
+            )
+        }
+    )
+}
+
+$book | New-Workbook .\sales.xlsx
+```
+
+Each sheet requires `Name` and `Data`. `Table`, `Formats`, and `Charts` are
+optional. Format keys and chart X/Y values refer to data column names. Formats
+accept the names supported by `Expand-NumberFormat` or Excel format strings.
+Chart types use the names supported by `Add-ExcelChart`, with `Column` and
+`Bar` as aliases for clustered charts. A chart may also specify `Title`.
+Charts are placed to the right of the data. The command returns the created
+file and requires `-Force` to replace an existing file. Use `-WhatIf` to
+preview the output path.
+
+Start with the [six declarative workbook examples](Examples/DeclarativeWorkbooks/README.md)
+for sheets, tables, formatting and charts.
+
+### Export data directly
+
 Here is a quick example that will create spreadsheet file from CSV data. Works with JSON, Databases, and more.
 
 ```powershell
