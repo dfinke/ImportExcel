@@ -89,6 +89,75 @@ $book | New-Workbook .\sales.xlsx
 Each sheet requires `Name` and `Data`. `Table`, `Formats`, and `Charts` are
 optional. Format keys and chart X/Y values refer to data column names. Formats
 accept the names supported by `Expand-NumberFormat` or Excel format strings.
+For reusable column styling, a format value can also be a hashtable:
+
+```powershell
+$sharedFormats = @{
+    State = @{ Width = 20; Bold = $true; FontColor = 'DarkBlue' }
+    Price = @{ NumberFormat = 'Currency'; BackgroundColor = 'LightYellow'; Width = 15 }
+}
+# Assign Formats = $sharedFormats to each sheet with these columns.
+```
+
+Supported options are `NumberFormat`, `Bold`, `Italic`, `FontName`, `FontSize`,
+`FontColor`, `BackgroundColor`, and `Width`. Colors accept named .NET colors or
+`System.Drawing.Color` values. Styles apply to data cells, not headers; widths
+apply to whole columns. The original string form, such as `Price = 'Currency'`,
+continues to work.
+To style headers consistently, share a `HeaderFormat` hashtable across sheets:
+
+```powershell
+$sharedHeader = @{ Bold = $true; BackgroundColor = 'DarkBlue'; FontColor = 'White' }
+# Assign HeaderFormat = $sharedHeader to each sheet.
+```
+
+`HeaderFormat` supports `Bold`, `Italic`, `FontName`, `FontSize`, `FontColor`,
+and `BackgroundColor` and applies to all populated column headers.
+
+Share conditional rules in the same way:
+
+```powershell
+$sharedRules = @(
+    @{ Column = 'Price'; RuleType = 'GreaterThan'; Value = 20; BackgroundColor = 'LightGreen'; Bold = $true }
+)
+# Assign ConditionalFormats = $sharedRules to each sheet with a Price column.
+```
+
+Rules apply to existing data cells in the named column, excluding the header.
+Supported `RuleType` values are `GreaterThan`, `GreaterThanOrEqual`, `LessThan`,
+`LessThanOrEqual`, `Equal`, and `NotEqual`. Rules require `Column`, `RuleType`,
+and `Value`; optional styles are `BackgroundColor`, `FontColor`, `Bold`, and
+`Italic`. Colors accept named .NET colors or `System.Drawing.Color` values.
+
+Pivot tables can be declared on the same sheet and shared across sheets:
+
+```powershell
+$sharedPivots = @(
+    @{ Rows = @('State'); Data = @{ Price = 'Sum' }; Destination = 'J25' }
+)
+# Assign PivotTables = $sharedPivots to each sheet.
+```
+
+`Rows` names source columns to group by, `Data` maps source columns to
+aggregations such as `Sum`, `Count`, or `Average`, and `Destination` is the
+upper-left cell on the same sheet. Optional `Columns` adds column groups.
+The destination must be outside the source data. Use `Destination = 'RightOfData'`
+to place it one blank column after the data. A chart can use
+`Position = 'RightOfPivot'` to sit after the pivot, with a blank column in between.
+That chart position requires exactly one pivot and no pivot column fields, because
+column fields can expand unpredictably. Leave enough space for pivots to expand;
+overlap with other objects is not checked automatically. Pivot tables are set to
+refresh when opened in Excel.
+
+Chart definitions can also be shared across sheets with the same columns:
+
+```powershell
+$sharedCharts = @(
+    @{ Type = 'Column'; X = 'State'; Y = 'Price'; Title = 'Price by state' }
+)
+# Assign Charts = $sharedCharts to each sheet.
+```
+
 Chart types use the names supported by `Add-ExcelChart`, with `Column` and
 `Bar` as aliases for clustered charts. A chart may also specify `Title`.
 Charts are placed to the right of the data. The command returns the created

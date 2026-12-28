@@ -12,3 +12,5 @@ The script prints the output path and opens the workbook in the default .xlsx ap
 | 04-Formatting.ps1 | Currency formatting |
 | 05-Charts.ps1 | A column chart |
 | 06-CompleteWorkbook.ps1 | Sheets, tables, formatting and a chart together |
+
+The [regional sales example](RegionalSales/README.md) applies alternative shared templates to CSV files in a data folder.
