@@ -33,4 +33,20 @@ Describe 'New-PSItem' {
         $row.P3 | Should -Be 10
         $row.P4 | Should -Be 20
     }
+
+    It 'fills empty names without taking a name from a later column' {
+        $row = New-PSItem North 10 20 @('Region', '', 'p2')
+
+        $row.P3 | Should -Be 10
+        $row.p2 | Should -Be 20
+    }
+
+    It 'fills a null name on both the first row and subsequent rows' {
+        $first = New-PSItem North 10 @('Region', $null)
+        $next = New-PSItem South 20 30
+
+        $first.P2 | Should -Be 10
+        $next.P2 | Should -Be 20
+        $next.P3 | Should -Be 30
+    }
 }

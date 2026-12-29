@@ -10,21 +10,21 @@ function New-PSItem {
     }
 
     $h=[ordered]@{}
-    $propertyNumber = 1
 
     for ($idx = 0; $idx -lt $totalArgs; $idx+=1) {
-        if ($PSItemHeader -and $idx -lt $PSItemHeader.Count) {
-            $key = $PSItemHeader[$idx]
-        } else {
-            # A supplied header may already use a positional name.
-            while ($h.Contains("P$propertyNumber")) {
-                $propertyNumber++
-            }
-            $key = "P$propertyNumber"
+        $key = if ($PSItemHeader -and $idx -lt $PSItemHeader.Count) {
+            $PSItemHeader[$idx]
+        }
+        if ([string]::IsNullOrEmpty($key)) {
+            # A later column may already be named P2, for example.
+            $n = $idx
+            do {
+                $n++
+                $key = "P$n"
+            } while ($h.Contains($key) -or $PSItemHeader -contains $key)
         }
 
         $h.$key=$args[$idx]
-        $propertyNumber++
     }
 
     [PSCustomObject]$h
