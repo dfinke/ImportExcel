@@ -3,7 +3,13 @@ function New-Workbook {
     .SYNOPSIS
     Creates an Excel workbook from a declarative definition.
     .DESCRIPTION
-    Each entry in Sheets specifies a Name and Data. Optional Table, Formats,
+    Each sheet specifies Name and either Data (records) or Rows (A1 anchors
+    mapped to horizontal values, with leading = for formulas). ColumnChoices
+    maps data headers to dropdown lists. Choices maps A1 ranges to lists.
+    FreezeAt specifies the first scrolling cell. RangeFormats applies ordered
+    styles to A1 ranges. ConditionalFormats accepts Column or Range and
+    supports RuleType Expression with an Excel formula in Value.
+    Optional Table, TableStyle, Formats,
     HeaderFormat, ConditionalFormats, PivotTables, and Charts entries define a table name,
     column and header formatting, conditional rules, pivot tables, and charts.
     A format can be a number format string or a dictionary with NumberFormat,
@@ -68,7 +74,8 @@ function New-Workbook {
         foreach ($sheet in $Workbook['Sheets']) {
             if ($sheet -isnot [System.Collections.IDictionary]) { throw 'Each sheet must be a dictionary.' }
             foreach ($key in $sheet.Keys) {
-                if ($key -notin @('Name', 'Data', 'Table', 'Formats', 'HeaderFormat', 'ConditionalFormats', 'PivotTables', 'Charts')) { throw "Unknown sheet option: '$key'." }
+                if ($key -notin @('Name', 'Data', 'Table', 'Formats', 'HeaderFormat', 'ConditionalFormats', 'PivotTables', 'Charts',
+                    'Rows', 'ColumnChoices', 'Choices', 'FreezeAt', 'RangeFormats', 'ShowGridLines', 'FitToPage', 'TableStyle')) { throw "Unknown sheet option: '$key'." }
             }
             $name = [string]$sheet['Name']
             if ([string]::IsNullOrWhiteSpace($name) -or $name.Length -gt 31 -or $name -match '[\[\]:*?/\\]' -or $name.StartsWith("'") -or $name.EndsWith("'")) {
@@ -76,7 +83,13 @@ function New-Workbook {
             }
             if ($sheetNames.ContainsKey($name)) { throw "Duplicate worksheet name: '$name'." }
             $sheetNames[$name] = $true
-            if (-not $sheet.Contains('Data')) { throw "Sheet '$name' requires Data." }
+            if ($sheet.Contains('Data') -eq $sheet.Contains('Rows')) { throw "Sheet '$name' requires Data or Rows, exclusively." }
+            foreach ($option in 'Rows', 'Choices', 'ColumnChoices') {
+                if ($sheet.Contains($option) -and $sheet[$option] -isnot [System.Collections.IDictionary]) {
+                    throw "$option for sheet '$name' must be a dictionary."
+                }
+            }
+            if ($sheet.Contains('TableStyle') -and -not $sheet['Table']) { throw "TableStyle requires a table in '$name'." }
             if ($sheet['Table']) {
                 $table = [string]$sheet['Table']
                 if ($tableNames.ContainsKey($table)) { throw "Duplicate table name: '$table'." }
@@ -106,10 +119,11 @@ function New-Workbook {
                         }
                     )
                     if ($rows.Count -eq 0) {
-                        if ($sheet['Table'] -or $sheet['Formats'] -or $sheet['HeaderFormat'] -or $sheet['ConditionalFormats'] -or $sheet['PivotTables'] -or $sheet['Charts']) {
+                        if ($sheet['Table'] -or $sheet['Formats'] -or $sheet['HeaderFormat'] -or $sheet['ColumnChoices'] -or $sheet['PivotTables'] -or $sheet['Charts']) {
                             throw "Sheet '$name' needs data for tables, formats, or charts."
                         }
-                        $null = Add-Worksheet -ExcelPackage $package -WorksheetName $name
+                        $ws = Add-Worksheet -ExcelPackage $package -WorksheetName $name
+                        Set-WorkbookSheetLayout $ws $sheet @{} 0
                         continue
                     }
                     $export = @{
@@ -119,6 +133,7 @@ function New-Workbook {
                         PassThru = $true
                     }
                     if ($sheet['Table']) { $export.TableName = [string]$sheet['Table'] }
+                    if ($sheet.Contains('TableStyle')) { $export.TableStyle = $sheet['TableStyle'] }
                     $null = Export-Excel @export -WarningAction Stop
                     $ws = $package.Workbook.Worksheets[$name]
                     if (-not $ws.Dimension) { throw "No columns were exported for sheet '$name'." }
@@ -221,46 +236,7 @@ function New-Workbook {
                             }
                         }
                     }
-                    foreach ($rule in $sheet['ConditionalFormats']) {
-                        if ($rule -isnot [System.Collections.IDictionary]) { throw "Each conditional format in sheet '$name' must be a dictionary." }
-                        foreach ($option in $rule.Keys) {
-                            if ($option -notin @('Column', 'RuleType', 'Value', 'BackgroundColor', 'FontColor', 'Bold', 'Italic')) {
-                                throw "Unknown conditional format option '$option' in sheet '$name'."
-                            }
-                        }
-                        $columnName = [string]$rule['Column']
-                        if (-not $columns.ContainsKey($columnName)) { throw "Unknown conditional format column '$columnName' in sheet '$name'." }
-                        $ruleType = [string]$rule['RuleType']
-                        if ($ruleType -notin @('GreaterThan', 'GreaterThanOrEqual', 'LessThan', 'LessThanOrEqual', 'Equal', 'NotEqual')) {
-                            throw "Invalid conditional format RuleType '$ruleType' in sheet '$name'."
-                        }
-                        if (-not $rule.Contains('Value') -or $null -eq $rule['Value']) { throw "Conditional format in sheet '$name' requires Value." }
-                        if ($lastRow -lt 2) { throw "Conditional format in sheet '$name' requires data rows." }
-                        $conditionalParams = @{
-                            Worksheet = $ws
-                            Address = [OfficeOpenXml.ExcelAddress]::GetAddress(2, $columns[$columnName], $lastRow, $columns[$columnName])
-                            RuleType = $ruleType
-                            ConditionValue = $rule['Value']
-                        }
-                        foreach ($option in @('Bold', 'Italic')) {
-                            if ($rule.Contains($option)) {
-                                if ($rule[$option] -isnot [bool]) { throw "Conditional format $option in sheet '$name' must be a Boolean." }
-                                $conditionalParams[$option] = $rule[$option]
-                            }
-                        }
-                        foreach ($option in @('FontColor', 'BackgroundColor')) {
-                            if ($rule.Contains($option)) {
-                                $color = $rule[$option]
-                                if ($color -is [string]) { $color = [System.Drawing.Color]::FromName($color) }
-                                if ($color -isnot [System.Drawing.Color] -or $color.IsEmpty -or ($rule[$option] -is [string] -and -not $color.IsKnownColor)) {
-                                    throw "Invalid conditional format $option in sheet '$name'. Use a named color or System.Drawing.Color."
-                                }
-                                $conditionalParams[$option] = $color
-                                if ($option -eq 'BackgroundColor') { $conditionalParams.BackgroundPattern = 'Solid' }
-                            }
-                        }
-                        $null = Add-ConditionalFormatting @conditionalParams -ErrorAction Stop -WarningAction Stop
-                    }
+                    Set-WorkbookSheetLayout $ws $sheet $columns $lastRow
                     $pivotPositions = @()
                     foreach ($pivot in $sheet['PivotTables']) {
                         if ($pivot -isnot [System.Collections.IDictionary]) { throw "Each pivot table in sheet '$name' must be a dictionary." }
